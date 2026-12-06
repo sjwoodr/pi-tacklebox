@@ -5,6 +5,14 @@
   "type": "module",
   "license": "MIT",
   "author": "Steve Woodruff",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sjwoodr/pi-tacklebox.git"
+  },
+  "homepage": "https://github.com/sjwoodr/pi-tacklebox#readme",
+  "bugs": {
+    "url": "https://github.com/sjwoodr/pi-tacklebox/issues"
+  },
   "keywords": [
     "pi-package",
     "pi",
