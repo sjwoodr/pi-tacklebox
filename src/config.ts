@@ -55,6 +55,8 @@ export interface Config {
    * block still applies to them.
    */
   sandbox: { enabled: boolean; srt: string; settings: string; passEnv?: string[] };
+  /** id is the slot requests are pinned to (0 to OLLAMA_NUM_PARALLEL-1); providers are the ones pinned. */
+  slot: { enabled: boolean; id: number; providers: string[] };
   loop: LoopSettings;
   /** think-budget's rules (see src/think-budget/cap.ts); absent means think-budget.json is read instead. */
   thinkBudget?: { rules: unknown[] };
@@ -85,6 +87,8 @@ export const DEFAULTS: Config = {
   sessionSearch: { enabled: true, allowNonLocal: false },
   // Off: it needs srt installed and a settings file saying what commands may reach (docs/sandbox.md).
   sandbox: { enabled: false, srt: 'srt', settings: 'srt-settings.json', passEnv: [] },
+  // Off: stock Ollama drops id_slot (ollama/ollama#20227), and a slot Ollama doesn't have fails the request.
+  slot: { enabled: false, id: 2, providers: ['ollama'] },
   // Off: it runs other models for many minutes and needs them named (implementer.model, reviewer.model).
   loop: {
     enabled: true,

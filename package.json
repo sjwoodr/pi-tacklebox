@@ -19,6 +19,7 @@
   "pi": {
     "extensions": [
       "./src/think-budget/index.ts",
+      "./src/slot/index.ts",
       "./src/turn-timer/index.ts",
       "./src/outline-reads/index.ts",
       "./src/search/index.ts",

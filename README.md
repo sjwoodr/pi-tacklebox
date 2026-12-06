@@ -18,6 +18,7 @@ parts aren't related; each one fixes one thing and can be switched off on its ow
 | session-search | `session_search` tool and `/recall <regex>` command: search past pi sessions for what you said and the commands that ran, newest first. Tool output, thinking, replies and `!!` commands are never searched or shown. Refuses to run on a model that isn't local (cloud models behind local Ollama count as remote), unless `allowNonLocal` is set | on |
 | loop | `/loop <task>`: one model implements, another reviews a throwaway copy, the first fixes, until the review passes, with turn and time limits on every step and the project's tests run between steps. Other workflows (parallel steps, own workspaces, checks, repeats) can be named in tacklebox.json, or drafted for one run with `/flow <what you want>` and approved before they run. [docs/loop.md](docs/loop.md) | on (`/loop` needs its two models named) |
 | sandbox | Runs every bash command inside Anthropic's sandbox-runtime (`srt`): writes only where allowed, network only to allowed hosts, denied folders hidden, variables named like secrets removed. read/write/edit/grep/find/ls are checked against the same rules, and `job_start`, verify-done and the loop's gates run through it too. pi, its model calls and your `!` commands stay outside. [docs/sandbox.md](docs/sandbox.md) | off (needs `srt`) |
+| slot | Pins each request to one of Ollama's parallel slots (`id_slot`), so a session keeps the slot that holds its cache. Without it Ollama can move a session to another slot, and on Gemma 4 or Qwen4 every move re-reads the whole prompt. The footer shows the slot; `/slot N` moves this session (two sessions, two slots), `/slot off` stops pinning, `/slot reset` goes back to the configured one. Local models only, never `*-cloud` | off (needs an Ollama that forwards `id_slot`) |
 
 ## Install
 
@@ -59,6 +60,7 @@ and no file means the defaults below. A misspelt setting is an error at startup,
   "bang": { "enabled": true },
   "sessionSearch": { "enabled": true, "allowNonLocal": false },
   "sandbox": { "enabled": false, "srt": "srt", "settings": "srt-settings.json" },
+  "slot": { "enabled": false, "id": 2, "providers": ["ollama"] },
   "loop": { "enabled": true }
 }
 ```
@@ -95,6 +97,12 @@ and no file means the defaults below. A misspelt setting is an error at startup,
 - `sandbox`: needs `srt` (`npm install -g @anthropic-ai/sandbox-runtime`) and, on Linux, bubblewrap,
   socat and ripgrep. `settings` is srt's own settings file, in pi's agent directory unless absolute.
   When it is on but unusable, commands and file tools are refused. See [docs/sandbox.md](docs/sandbox.md).
+- `slot`: `id` is the slot requests go to, 0 to `OLLAMA_NUM_PARALLEL`-1; `providers` are the
+  pi providers whose local models are pinned. Ollama must forward `id_slot` to llama-server: stock
+  Ollama drops it ([ollama#20227](https://github.com/ollama/ollama/issues/20227)), so this needs a
+  build that has it. A slot Ollama doesn't have fails the request, so keep `id` and `/slot N` below
+  `OLLAMA_NUM_PARALLEL`. Another client on the same model (an app with its own slots) should pin its
+  requests too, to slots other than pi's, or it can still land on pi's slot.
 - `loop`: `/flow` works as is, since each workflow names its models. `/loop` (the built-in review loop) also
   needs `loop.implementer.model` and `loop.reviewer.model`; limits, rounds, checks and time all have
   defaults. `enabled: false` removes both commands. See [docs/loop.md](docs/loop.md).
