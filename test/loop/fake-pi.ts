@@ -13,7 +13,7 @@
  *   wrapUp: the answer to each prompt after the first (the final ask or a follow-up).
  */
 import { spawn } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 interface Behavior {
@@ -55,16 +55,25 @@ if (b.failStart) {
 }
 if (process.env.FAKE_PI_ENV_LOG) appendFileSync(process.env.FAKE_PI_ENV_LOG, `${process.env.PI_OFFLINE ?? ''}\n`);
 
+// Creates the file only if it doesn't exist yet. Of fake pis started at the same time, exactly one
+// wins: a read-then-write check let two parallel steps both take call 0.
+const claim = (file: string) => {
+  try {
+    closeSync(openSync(file, 'wx'));
+    return true;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'EEXIST') return false;
+    throw e;
+  }
+};
+
 // stallFirstStart: the first start of this role never answers anything (a startup hang).
-const stallFile = process.env.FAKE_PI_CONFIG + `.${role}.stalled`;
-if (config.stallFirstStart?.includes(role) && !existsSync(stallFile)) {
-  writeFileSync(stallFile, '1');
+if (config.stallFirstStart?.includes(role) && claim(process.env.FAKE_PI_CONFIG + `.${role}.stalled`)) {
   await sleep(600_000);
 }
 
-const counterFile = process.env.FAKE_PI_CONFIG + `.${role}.count`;
-const call = existsSync(counterFile) ? Number(readFileSync(counterFile, 'utf8')) : 0;
-writeFileSync(counterFile, String(call + 1));
+let call = 0;
+while (!claim(process.env.FAKE_PI_CONFIG + `.${role}.call${call}`)) call++;
 
 mkdirSync(sessionDir, { recursive: true });
 const id = `fake${Math.random().toString(16).slice(2, 10)}`;

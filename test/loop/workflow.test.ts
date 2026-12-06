@@ -126,7 +126,8 @@ test('setsCwd: later steps, checks and the report use the directory the setup na
   const events: string[] = [];
   const r = await runWorkflow({ workflow: wf, name: 'test', task: 't', cwd: started, config: testConfig(join(dir, 'runs'), { gates: [] }), piCommand: FAKE_PI, onEvent: (e) => { if (e.kind === 'cwd') events.push(e.dir); } });
   assert.equal(r.outcome, 'finished', r.detail);
-  assert.equal(readFileSync(join(named, 'here.txt'), 'utf8'), 'call 0\ncall 1\n', 'both steps worked in the named directory');
+  // a and b run at the same time, so either may write first.
+  assert.deepEqual(readFileSync(join(named, 'here.txt'), 'utf8').trim().split('\n').sort(), ['call 0', 'call 1'], 'both steps worked in the named directory');
   assert.ok(!existsSync(join(started, 'here.txt')), 'and not where pi started');
   assert.equal(readFileSync(join(r.sessionDir, 'where-r0.txt'), 'utf8').trim(), named);
   assert.deepEqual(events, [named], 'the last LOOP_CWD line counts');
