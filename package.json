@@ -1,6 +1,6 @@
 {
   "name": "pi-tacklebox",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A box of pi extensions for running local models: thinking budgets, a turn timer, outlines for big files, web search, background jobs, and checks that keep an agent from stopping early.",
   "type": "module",
   "license": "MIT",
