@@ -57,6 +57,8 @@ anything else running inside pi's own process is not covered (see [Limits](#limi
 
    If `srt` is not on the PATH pi starts with (an nvm install, say), set `"srt"` to its full path.
    `"settings"` names another settings file, relative to pi's agent directory unless absolute.
+   `"passEnv"` lists variables that commands keep although they are named like secrets, e.g.
+   `"passEnv": ["JIRA_API_TOKEN"]` (see [What it covers](#what-it-covers)).
 
 4. Start pi. A notice says which settings file is in use.
 
@@ -68,7 +70,14 @@ anything else running inside pi's own process is not covered (see [Limits](#limi
   `.mcp.json`, and `.vscode/`, `.idea/`, `.claude/commands/` and `.claude/agents/`.
 - **Secrets in the environment.** Every variable whose name looks like a secret (`TOKEN`, `SECRET`,
   `PASSWORD`, `API_KEY`, `ACCESS_KEY`, `PRIVATE_KEY`, `CREDENTIAL`) is removed before a command
-  starts, on top of whatever srt's `credentials` block denies or masks.
+  starts, on top of whatever srt's `credentials` block denies or masks. The exceptions are the names
+  `sandbox.passEnv` lists, spelled exactly. A passed variable still has to get past srt: a `deny`
+  entry for it in `credentials.envVars` withholds it anyway. Only pass a secret the model may read,
+  since any command can print it. To let commands use a secret without seeing it, keep it out of
+  `passEnv` and give it `mode: "mask"` in srt's `credentials` block.
+- **Where a passed secret came from.** A variable withheld here is no secret if commands can read the
+  file that sets it. Deny the profile that exports your tokens (`~/.profile`, say) in `denyRead`, or a
+  command can `source` it and get them all back.
 - **read, write, edit, grep, find and ls.** Checked against the same `denyRead`, `allowWrite` and
   `denyWrite` lists and the same protected paths, after symlinks are resolved. A grep or find from a
   folder above a denied one is refused, since it would search it. Glob entries in those lists are

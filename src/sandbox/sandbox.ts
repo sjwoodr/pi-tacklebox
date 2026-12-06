@@ -32,8 +32,9 @@ export const shQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 /** Variable names that look like a secret. They never reach a sandboxed command. */
 export const SECRET_NAME = /TOKEN|SECRET|PASSW(?:OR)?D|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|CREDENTIAL/i;
 
-export function scrubEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  return Object.fromEntries(Object.entries(env).filter(([name]) => !SECRET_NAME.test(name)));
+/** Drops every variable named like a secret, except the ones `pass` names exactly (sandbox.passEnv). */
+export function scrubEnv(env: NodeJS.ProcessEnv, pass: readonly string[] = []): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !SECRET_NAME.test(name) || pass.includes(name)));
 }
 
 const GLOB = /[*?[\]]/;
@@ -190,7 +191,7 @@ export function loadSandbox(settings: Config['sandbox'], agentDir = getAgentDir(
     rules,
     skipped,
     wrap: (command) => `exec ${shQuote(srt)} --settings ${shQuote(file)} bash -c ${shQuote(command)}`,
-    env: scrubEnv,
+    env: (env) => scrubEnv(env, settings.passEnv ?? []),
   };
 }
 

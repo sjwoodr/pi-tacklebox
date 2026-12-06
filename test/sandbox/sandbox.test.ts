@@ -50,6 +50,12 @@ test('scrubEnv drops variables named like secrets and keeps the rest', () => {
   assert.deepEqual(Object.keys(env).sort(), ['GIT_CONFIG_KEY_0', 'HOME', 'PATH', 'XAUTHORITY']);
 });
 
+test('scrubEnv keeps the secrets passEnv names, exactly as spelled, and no others', () => {
+  const env = { JIRA_API_TOKEN: 'j', SLACK_BOT_TOKEN: 's', PATH: '/bin' };
+  assert.deepEqual(Object.keys(scrubEnv(env, ['JIRA_API_TOKEN'])).sort(), ['JIRA_API_TOKEN', 'PATH']);
+  assert.deepEqual(Object.keys(scrubEnv(env, ['jira_api_token', 'JIRA_*'])).sort(), ['PATH']);
+});
+
 test('expand reads ~, ~/x and relative paths the way srt does', () => {
   assert.equal(expand('~', '/w', '/h'), '/h');
   assert.equal(expand('~/.ssh', '/w', '/h'), '/h/.ssh');
@@ -159,6 +165,23 @@ test('shellCommand: unchanged when off, wrapped and scrubbed when on, refused wh
       assert.equal(run.env.PATH, process.env.PATH);
     } finally {
       delete process.env.TACKLEBOX_TEST_TOKEN;
+    }
+  });
+});
+
+test('shellCommand lets through the secrets sandbox.passEnv names in tacklebox.json', () => {
+  withAgentDir({}, (dir) => {
+    writeFileSync(join(dir, 'tacklebox.json'), JSON.stringify({ sandbox: { enabled: true, srt: fakeSrt(dir), passEnv: ['TACKLEBOX_TEST_TOKEN'] } }));
+    writeFileSync(join(dir, 'srt-settings.json'), JSON.stringify(SETTINGS));
+    process.env.TACKLEBOX_TEST_TOKEN = 'kept';
+    process.env.TACKLEBOX_OTHER_TOKEN = 'dropped';
+    try {
+      const run = shellCommand('true');
+      assert.equal(run.env.TACKLEBOX_TEST_TOKEN, 'kept');
+      assert.equal(run.env.TACKLEBOX_OTHER_TOKEN, undefined);
+    } finally {
+      delete process.env.TACKLEBOX_TEST_TOKEN;
+      delete process.env.TACKLEBOX_OTHER_TOKEN;
     }
   });
 });

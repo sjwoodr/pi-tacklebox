@@ -49,8 +49,12 @@ export interface Config {
   jobs: { enabled: boolean; blockLong: boolean; waitSeconds: number };
   bang: { enabled: boolean };
   sessionSearch: { enabled: boolean; allowNonLocal: boolean };
-  /** srt is a command or path; settings is srt's settings file, relative to pi's agent dir unless absolute or ~. */
-  sandbox: { enabled: boolean; srt: string; settings: string };
+  /**
+   * srt is a command or path; settings is srt's settings file, relative to pi's agent dir unless absolute or ~.
+   * passEnv names variables a command keeps although they are named like secrets; srt's own credentials
+   * block still applies to them.
+   */
+  sandbox: { enabled: boolean; srt: string; settings: string; passEnv?: string[] };
   loop: LoopSettings;
   /** think-budget's rules (see src/think-budget/cap.ts); absent means think-budget.json is read instead. */
   thinkBudget?: { rules: unknown[] };
@@ -80,7 +84,7 @@ export const DEFAULTS: Config = {
   // On: reads past sessions from disk, and refuses a model that isn't local since results can hold private work.
   sessionSearch: { enabled: true, allowNonLocal: false },
   // Off: it needs srt installed and a settings file saying what commands may reach (docs/sandbox.md).
-  sandbox: { enabled: false, srt: 'srt', settings: 'srt-settings.json' },
+  sandbox: { enabled: false, srt: 'srt', settings: 'srt-settings.json', passEnv: [] },
   // Off: it runs other models for many minutes and needs them named (implementer.model, reviewer.model).
   loop: {
     enabled: true,
