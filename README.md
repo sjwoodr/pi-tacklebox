@@ -22,6 +22,14 @@ parts aren't related; each one fixes one thing and can be switched off on its ow
 
 ## Install
 
+From npm, for released versions:
+
+```bash
+pi install npm:pi-tacklebox
+```
+
+Or from GitHub, to follow `main` between releases:
+
 ```bash
 pi install git:https://github.com/sjwoodr/pi-tacklebox
 ```
