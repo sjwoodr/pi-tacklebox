@@ -139,7 +139,8 @@ test('a limit stops at that many sessions and says more match', async () => {
 
 test('a huge message and many sessions stay under the output cap', async () => {
   const sessions: Record<string, object[]> = {};
-  const huge = `${'x'.repeat(2_000_000)} widget ${'y'.repeat(2_000_000)}`;
+  // 100 times a snippet on each side of the match: files are read whole, so size beyond that adds nothing.
+  const huge = `${'x'.repeat(20_000)} widget ${'y'.repeat(20_000)}`;
   for (let i = 10; i < 60; i += 1) sessions[`a/2026-01-${i}T00-00-00-000Z_s.jsonl`] = Array(6).fill(user(huge));
   const { run } = setup(sessions);
   const out = await run({ regex: 'widget', mode: 'details', limit: 50 });
