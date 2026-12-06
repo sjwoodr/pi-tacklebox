@@ -132,6 +132,31 @@ npm test        # node --test
 npm run check   # tsc
 ```
 
+## Release
+
+Releases are published to npm by hand. Pick the version by [semver](https://semver.org) from
+what changed since the last tag (`git log --oneline $(git describe --tags --abbrev=0)..`):
+
+- **major**: a change that breaks someone's setup, such as a `tacklebox.json` key renamed or
+  removed, or a tool or command renamed
+- **minor**: a new extension, option, tool or command
+- **patch**: fixes and docs
+
+Then, from a clean, up-to-date `main`:
+
+```bash
+git pull --ff-only
+npm test && npm run check
+npm version minor -m "chore(release): %s"   # or patch / major: bumps package.json and the lockfile, commits, tags vX.Y.Z
+npm publish                                 # opens the browser: approve with your passkey
+npm view pi-tacklebox version --prefer-online   # the new version; the registry can lag a minute or two
+git push origin main --follow-tags
+```
+
+Nothing reaches GitHub until the last line. If `npm publish` fails, fix the cause and run it
+again: the version commit and tag stay valid. The package page on npmjs.com can show the old
+version for a while after the registry has the new one.
+
 ## See also
 
 - [pi-pane](https://github.com/sjwoodr/pi-pane): a Claude Code skill that runs pi in a named tmux
