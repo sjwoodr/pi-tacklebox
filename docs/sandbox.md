@@ -78,6 +78,12 @@ anything else running inside pi's own process is not covered (see [Limits](#limi
 - **Where a passed secret came from.** A variable withheld here is no secret if commands can read the
   file that sets it. Deny the profile that exports your tokens (`~/.profile`, say) in `denyRead`, or a
   command can `source` it and get them all back.
+- **A passed secret from the keyring.** When pi's environment lacks a `passEnv` name, pi's own process
+  reads it from the login keyring with `secret-tool lookup env NAME` (Linux, libsecret), so the token
+  need not be exported in your shell at all. Store it once with
+  `secret-tool store --label=NAME env NAME`. Each name is looked up once per pi run, misses included,
+  so restart pi after adding one or unlocking the keyring. Commands cannot do the same lookup
+  themselves: srt blocks the D-Bus socket the keyring answers on.
 - **read, write, edit, grep, find and ls.** Checked against the same `denyRead`, `allowWrite` and
   `denyWrite` lists and the same protected paths, after symlinks are resolved. Every path in srt's
   `credentials.files` counts as `denyRead` for them, masked or not: they run in pi's process, where

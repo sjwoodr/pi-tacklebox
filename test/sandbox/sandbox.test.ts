@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { test } from 'node:test';
 import { Jobs } from '../../src/jobs/jobs.ts';
 import { runGate } from '../../src/loop/gates.ts';
@@ -199,6 +199,66 @@ test('shellCommand lets through the secrets sandbox.passEnv names in tacklebox.j
       delete process.env.TACKLEBOX_TEST_TOKEN;
       delete process.env.TACKLEBOX_OTHER_TOKEN;
     }
+  });
+});
+
+/** Puts a stand-in secret-tool first on the PATH (`body` is its script) and logs each call it gets. */
+function withFakeKeyring(dir: string, body: string, fn: (calls: () => string[]) => void) {
+  const bin = join(dir, 'bin');
+  const log = join(dir, 'calls');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'secret-tool'), `#!/bin/sh\necho "$*" >> ${shQuote(log)}\n${body}\n`);
+  chmodSync(join(bin, 'secret-tool'), 0o755);
+  const before = process.env.PATH;
+  process.env.PATH = `${bin}${delimiter}${before}`;
+  try {
+    fn(() => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []));
+  } finally {
+    process.env.PATH = before;
+  }
+}
+
+/** A sandbox that is on, with a stand-in srt and the given passEnv. */
+function sandboxOn(dir: string, passEnv: string[]) {
+  writeFileSync(join(dir, 'tacklebox.json'), JSON.stringify({ sandbox: { enabled: true, srt: fakeSrt(dir), passEnv } }));
+  writeFileSync(join(dir, 'srt-settings.json'), JSON.stringify(SETTINGS));
+}
+
+test('shellCommand fills a passEnv secret the environment lacks from the login keyring, once per process', () => {
+  withAgentDir({}, (dir) => {
+    sandboxOn(dir, ['TACKLEBOX_KEYRING_TOKEN']);
+    withFakeKeyring(dir, 'printf from-keyring', (calls) => {
+      assert.equal(shellCommand('true').env.TACKLEBOX_KEYRING_TOKEN, 'from-keyring');
+      assert.equal(shellCommand('true').env.TACKLEBOX_KEYRING_TOKEN, 'from-keyring');
+      assert.deepEqual(calls(), ['lookup env TACKLEBOX_KEYRING_TOKEN']);
+    });
+  });
+});
+
+test('a passEnv secret already in the environment wins, and the keyring is not asked', () => {
+  withAgentDir({}, (dir) => {
+    sandboxOn(dir, ['TACKLEBOX_ENV_TOKEN']);
+    process.env.TACKLEBOX_ENV_TOKEN = 'from-env';
+    try {
+      withFakeKeyring(dir, 'printf from-keyring', (calls) => {
+        assert.equal(shellCommand('true').env.TACKLEBOX_ENV_TOKEN, 'from-env');
+        assert.deepEqual(calls(), []);
+      });
+    } finally {
+      delete process.env.TACKLEBOX_ENV_TOKEN;
+    }
+  });
+});
+
+test('a passEnv secret the keyring lacks stays unset, and the command still runs', () => {
+  withAgentDir({}, (dir) => {
+    sandboxOn(dir, ['TACKLEBOX_MISSING_TOKEN']);
+    withFakeKeyring(dir, 'exit 1', (calls) => {
+      const run = shellCommand('true');
+      assert.equal('TACKLEBOX_MISSING_TOKEN' in run.env, false);
+      assert.deepEqual(calls(), ['lookup env TACKLEBOX_MISSING_TOKEN']);
+      assert.equal(execFileSync('sh', ['-c', run.command], { env: run.env, cwd: dir }).toString(), '');
+    });
   });
 });
 

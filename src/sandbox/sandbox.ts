@@ -3,6 +3,7 @@
  * file tools. Every place tacklebox runs a shell command calls `shellCommand`, so a sandbox that is on
  * covers jobs, verify-done and the loop's gates as well as pi's bash tool.
  */
+import { execFileSync } from 'node:child_process';
 import { accessSync, constants, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, delimiter, dirname, isAbsolute, join, resolve, sep } from 'node:path';
@@ -35,6 +36,39 @@ export const SECRET_NAME = /TOKEN|SECRET|PASSW(?:OR)?D|API_?KEY|ACCESS_?KEY|PRIV
 /** Drops every variable named like a secret, except the ones `pass` names exactly (sandbox.passEnv). */
 export function scrubEnv(env: NodeJS.ProcessEnv, pass: readonly string[] = []): NodeJS.ProcessEnv {
   return Object.fromEntries(Object.entries(env).filter(([name]) => !SECRET_NAME.test(name) || pass.includes(name)));
+}
+
+const keyring = new Map<string, string | undefined>();
+
+/**
+ * One secret from the login keyring (`secret-tool lookup env NAME`), or undefined when there is no
+ * keyring, no entry, or it is locked. Asked once per name per process, misses included.
+ */
+function fromKeyring(name: string): string | undefined {
+  if (!keyring.has(name)) {
+    let value: string | undefined;
+    try {
+      value = execFileSync('secret-tool', ['lookup', 'env', name], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] }) || undefined;
+    } catch {
+      value = undefined;
+    }
+    keyring.set(name, value);
+  }
+  return keyring.get(name);
+}
+
+/**
+ * scrubEnv, plus each `pass` name the environment lacks, filled from the login keyring. pi's own
+ * process asks, outside srt, so commands still cannot reach the keyring themselves.
+ */
+export function sandboxEnv(env: NodeJS.ProcessEnv, pass: readonly string[] = []): NodeJS.ProcessEnv {
+  const out = scrubEnv(env, pass);
+  for (const name of pass) {
+    if (out[name]) continue;
+    const value = fromKeyring(name);
+    if (value) out[name] = value;
+  }
+  return out;
 }
 
 const GLOB = /[*?[\]]/;
@@ -205,7 +239,7 @@ export function loadSandbox(settings: Config['sandbox'], agentDir = getAgentDir(
     rules,
     skipped,
     wrap: (command) => `exec ${shQuote(srt)} --settings ${shQuote(file)} bash -c ${shQuote(command)}`,
-    env: (env) => scrubEnv(env, settings.passEnv ?? []),
+    env: (env) => sandboxEnv(env, settings.passEnv ?? []),
   };
 }
 
