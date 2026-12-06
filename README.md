@@ -124,6 +124,12 @@ npm test        # node --test
 npm run check   # tsc
 ```
 
+## See also
+
+- [pi-pane](https://github.com/sjwoodr/pi-pane): a Claude Code skill that runs pi in a named tmux
+  session, so you and Claude share one pi session. You attach and type as usual; Claude sends prompts
+  and reads the replies. It reads turn-timer's footer to tell when a turn is done.
+
 ## License
 
 MIT
