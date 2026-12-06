@@ -162,10 +162,22 @@ const list = (v: unknown, where: string): string[] => {
   return v as string[];
 };
 
+/** The paths of srt's credentials.files entries. */
+const credentialFiles = (v: unknown): string[] => {
+  if (v === undefined) return [];
+  const bad = () => new Error('credentials.files should be a list of entries with a "path"');
+  if (!Array.isArray(v)) throw bad();
+  return v.map((entry) => {
+    const path = entry && typeof entry === 'object' ? (entry as { path?: unknown }).path : undefined;
+    if (typeof path !== 'string') throw bad();
+    return path;
+  });
+};
+
 /** The sandbox the settings describe. Throws, naming what is missing, when it cannot be used. */
 export function loadSandbox(settings: Config['sandbox'], agentDir = getAgentDir(), cwd = process.cwd()): Sandbox {
   const file = settings.settings.startsWith('~') || isAbsolute(settings.settings) ? expand(settings.settings, cwd) : join(agentDir, settings.settings);
-  let raw: { filesystem?: Record<string, unknown> };
+  let raw: { filesystem?: Record<string, unknown>; credentials?: { files?: unknown } };
   try {
     raw = JSON.parse(readFileSync(file, 'utf8'));
   } catch (err) {
@@ -173,7 +185,9 @@ export function loadSandbox(settings: Config['sandbox'], agentDir = getAgentDir(
   }
   const fs = raw.filesystem ?? {};
   const all = {
-    denyRead: list(fs.denyRead, 'filesystem.denyRead'),
+    // A credential file, masked or denied, is unreadable to the file tools too. They run in pi's
+    // process, where srt cannot swap in its placeholder, so the real file is all they could show.
+    denyRead: [...list(fs.denyRead, 'filesystem.denyRead'), ...credentialFiles(raw.credentials?.files)],
     allowWrite: list(fs.allowWrite, 'filesystem.allowWrite'),
     denyWrite: list(fs.denyWrite, 'filesystem.denyWrite'),
   };

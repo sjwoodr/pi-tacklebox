@@ -79,7 +79,9 @@ anything else running inside pi's own process is not covered (see [Limits](#limi
   file that sets it. Deny the profile that exports your tokens (`~/.profile`, say) in `denyRead`, or a
   command can `source` it and get them all back.
 - **read, write, edit, grep, find and ls.** Checked against the same `denyRead`, `allowWrite` and
-  `denyWrite` lists and the same protected paths, after symlinks are resolved. A grep or find from a
+  `denyWrite` lists and the same protected paths, after symlinks are resolved. Every path in srt's
+  `credentials.files` counts as `denyRead` for them, masked or not: they run in pi's process, where
+  srt cannot swap in its placeholder, so a masked file is one only commands can read. A grep or find from a
   folder above a denied one is refused, since it would search it. Glob entries in those lists are
   enforced by srt for commands only; the file tools skip them, and the start-up notice lists any.
 - **tacklebox's own commands:** `job_start`, verify-done's test run and the loop's gates.

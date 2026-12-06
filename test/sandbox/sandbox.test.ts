@@ -145,6 +145,22 @@ test('loadSandbox names what is missing, and wraps commands once srt is found', 
   assert.equal(execFileSync('sh', ['-c', box.wrap(`printf '%s' "it's"`)]).toString(), "it's");
 });
 
+test('loadSandbox: a credential file, masked or denied, is unreadable to the file tools', () => {
+  const dir = tmp();
+  const proj = join(dir, 'proj');
+  mkdirSync(proj);
+  const cfg = join(dir, 'tea-config.yml');
+  writeFileSync(cfg, 'token: real\n');
+  const files = [{ path: cfg, mode: 'mask', extract: 'token: (\\S+)', injectHosts: ['git.example.com'] }];
+  writeFileSync(join(dir, 'srt-settings.json'), JSON.stringify({ ...SETTINGS, credentials: { files } }));
+  const box = loadSandbox({ enabled: true, srt: fakeSrt(dir), settings: 'srt-settings.json' }, dir, proj);
+  assert.deepEqual(box.rules.denyRead, [cfg]);
+  assert.match(checkCall('read', { path: cfg }, proj, box.rules) ?? '', /denyRead/);
+  assert.match(checkCall('grep', { pattern: 'token', path: dir }, proj, box.rules) ?? '', /denied/);
+  writeFileSync(join(dir, 'srt-settings.json'), JSON.stringify({ ...SETTINGS, credentials: { files: [{ mode: 'mask' }] } }));
+  assert.throws(() => loadSandbox({ enabled: true, srt: fakeSrt(dir), settings: 'srt-settings.json' }, dir, proj), /credentials\.files/);
+});
+
 test('shellCommand: unchanged when off, wrapped and scrubbed when on, refused when on but unusable', () => {
   withAgentDir(undefined, () => {
     const run = shellCommand('true');
